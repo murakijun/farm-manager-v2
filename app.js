@@ -51,7 +51,10 @@ const STORE = (() => {
         const tid = nextId(data, 'tree');
         data.trees.push({
           id: tid, houseId: id, row: r, col: c,
-          diseaseRating: 5, soilRating: 5,
+          treeName: '',
+          cellColor: '',
+          diseaseRating: 5,
+          diseaseNotes: '',
           floweringDate: null, fruitCount: 0,
           notes: '', updatedAt: now
         });
@@ -71,11 +74,13 @@ const STORE = (() => {
 
   function deleteHouse(id) {
     const data = load();
+    const treeIds = data.trees.filter(t => t.houseId === id).map(t => t.id);
     data.houses = data.houses.filter(h => h.id !== id);
     data.trees = data.trees.filter(t => t.houseId !== id);
     data.workLogs = data.workLogs.filter(w => w.houseId !== id);
     data.irrigationLogs = data.irrigationLogs.filter(i => i.houseId !== id);
     save(data);
+    treeIds.forEach(tId => PHOTO_DB.deletePhotosForTree(tId));
   }
 
   // --- Trees ---
@@ -434,15 +439,6 @@ function avgRating(trees, field) {
   return (trees.reduce((s, t) => s + (t[field] || 0), 0) / trees.length).toFixed(1);
 }
 
-function starsHtml(val) {
-  const n = Math.round(+val);
-  let s = '';
-  for (let i = 1; i <= 5; i++) {
-    s += `<i class="bi bi-star${i <= n ? '-fill' : ''}" style="color:var(--mango-mid)"></i>`;
-  }
-  return s;
-}
-
 function showToast(msg, type = 'success') {
   const el = document.createElement('div');
   el.className = `toast align-items-center text-bg-${type} border-0 show mb-2`;
@@ -451,10 +447,6 @@ function showToast(msg, type = 'success') {
     <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>`;
   document.getElementById('toast-container').prepend(el);
   setTimeout(() => el.remove(), 3000);
-}
-
-function confirm(msg) {
-  return window.confirm(msg);
 }
 
 let _modal = null;
@@ -490,7 +482,28 @@ let _bulkMode = false;
 let _bulkHouseId = null;
 const _bulkSelected = new Set();
 let _bulkDiseaseRating = null;
-let _bulkSoilRating = null;
+let _longPressTimer = null;
+let _longPressFired = false;
+
+function resetBulkState() {
+  _bulkMode = false;
+  _bulkHouseId = null;
+  _bulkSelected.clear();
+  _bulkDiseaseRating = null;
+  clearTimeout(_longPressTimer);
+  _longPressTimer = null;
+  _longPressFired = false;
+}
+
+function treeDisplayName(tree) {
+  return tree.treeName || `${tree.row}-${tree.col}`;
+}
+
+function saveTreeField(treeId, elementId, fieldName, toastMsg) {
+  const val = document.getElementById(elementId)?.value ?? '';
+  STORE.updateTree(treeId, { [fieldName]: val });
+  showToast(toastMsg);
+}
 
 // ============================================================
 // VIEWS
@@ -518,7 +531,6 @@ function renderHome() {
   const cards = houses.map(h => {
     const trees = STORE.getTreesForHouse(h.id);
     const avgD = avgRating(trees, 'diseaseRating');
-    const avgS = avgRating(trees, 'soilRating');
     const flowering = trees.filter(t => t.floweringDate).length;
     const totalFruit = trees.reduce((s, t) => s + (t.fruitCount || 0), 0);
     return `
@@ -530,7 +542,6 @@ function renderHome() {
           </div>
           <div class="stats-bar mt-2">
             <span class="stat-chip"><i class="bi bi-bug-fill me-1"></i>病害 ${avgD}</span>
-            <span class="stat-chip"><i class="bi bi-moisture me-1"></i>土壌 ${avgS}</span>
             <span class="stat-chip"><i class="bi bi-flower1 me-1"></i>開花 ${flowering}本</span>
             <span class="stat-chip"><i class="bi bi-circle-fill me-1"></i>実 ${totalFruit}個</span>
           </div>
@@ -635,6 +646,7 @@ window.deleteHouseConfirm = function(id) {
 window.doDeleteHouse = function(id) {
   hideModal();
   STORE.deleteHouse(id);
+  if (_bulkHouseId === id) resetBulkState();
   showToast('ハウスを削除しました', 'warning');
   ROUTER.go('/');
 };
@@ -645,18 +657,11 @@ function renderHouseDetail(houseId) {
   if (!house) { ROUTER.go('/'); return; }
 
   // Reset bulk mode when switching houses
-  if (_bulkHouseId !== null && _bulkHouseId !== houseId) {
-    _bulkMode = false;
-    _bulkHouseId = null;
-    _bulkSelected.clear();
-    _bulkDiseaseRating = null;
-    _bulkSoilRating = null;
-  }
+  if (_bulkHouseId !== null && _bulkHouseId !== houseId) resetBulkState();
   const isBulk = _bulkMode && _bulkHouseId === houseId;
 
   const trees = STORE.getTreesForHouse(houseId);
   const avgD = avgRating(trees, 'diseaseRating');
-  const avgS = avgRating(trees, 'soilRating');
   const flowering = trees.filter(t => t.floweringDate).length;
   const totalFruit = trees.reduce((s, t) => s + (t.fruitCount || 0), 0);
 
@@ -665,10 +670,16 @@ function renderHouseDetail(houseId) {
   const gridStyle = `grid-template-columns: repeat(${colCount}, 1fr)`;
   const gridCells = trees.map(t => {
     const isSelected = isBulk && _bulkSelected.has(t.id);
-    return `<div class="tree-cell rating-${t.diseaseRating}${isSelected ? ' selected' : ''}"
-      onclick="${isBulk ? `toggleBulkTree(${t.id})` : `ROUTER.go('/tree/${t.id}')`}"
-      title="${t.row}行${t.col}列 病害:${t.diseaseRating} 土壌:${t.soilRating}">
-      ${isSelected ? '<i class="bi bi-check-lg"></i>' : `${t.row}-${t.col}`}
+    const bgStyle = t.cellColor ? ` style="background:${t.cellColor}"` : '';
+    return `<div class="tree-cell${isSelected ? ' selected' : ''}"
+      data-tree-id="${t.id}"${bgStyle}
+      onclick="treeCellTap(${t.id})"
+      oncontextmenu="event.preventDefault(); showTreeCellMenu(${t.id})"
+      ontouchstart="startLongPress(${t.id})"
+      ontouchend="cancelLongPress()"
+      ontouchmove="cancelLongPress()"
+      title="${t.row}行${t.col}列 病害:${t.diseaseRating}">
+      ${isSelected ? '<i class="bi bi-check-lg"></i>' : treeDisplayName(t)}
     </div>`;
   }).join('');
 
@@ -715,7 +726,6 @@ function renderHouseDetail(houseId) {
     <!-- Stats bar -->
     <div class="stats-bar mb-3">
       <span class="stat-chip"><i class="bi bi-bug-fill me-1"></i>病害 ${avgD}</span>
-      <span class="stat-chip"><i class="bi bi-moisture me-1"></i>土壌 ${avgS}</span>
       <span class="stat-chip"><i class="bi bi-flower1 me-1"></i>開花 ${flowering}本</span>
       <span class="stat-chip"><i class="bi bi-circle-fill me-1"></i>実 ${totalFruit}個</span>
     </div>
@@ -735,13 +745,6 @@ function renderHouseDetail(houseId) {
       </div>
       <div class="card-body p-2">
         <div class="tree-grid" style="${gridStyle}">${gridCells}</div>
-        <div class="d-flex gap-2 mt-2 flex-wrap justify-content-center">
-          ${[5,4,3,2,1].map(r =>
-            `<span style="font-size:0.72rem;display:flex;align-items:center;gap:3px">
-              <span style="width:12px;height:12px;border-radius:3px;background:var(--rating-${r});display:inline-block"></span>${r}
-            </span>`
-          ).join('')}
-        </div>
       </div>
     </div>
 
@@ -766,15 +769,7 @@ function renderHouseDetail(houseId) {
         <div class="rating-btn-group mb-3" id="bulk-disease-btns">
           ${[1,2,3,4,5].map(r =>
             `<button class="rating-btn r${r}${_bulkDiseaseRating === r ? ' active' : ''}"
-              onclick="toggleBulkRating('disease', ${r})">${r}</button>`
-          ).join('')}
-        </div>
-
-        <div class="section-title">土壌評価（未選択 = 変更なし）</div>
-        <div class="rating-btn-group mb-3" id="bulk-soil-btns">
-          ${[1,2,3,4,5].map(r =>
-            `<button class="rating-btn r${r}${_bulkSoilRating === r ? ' active' : ''}"
-              onclick="toggleBulkRating('soil', ${r})">${r}</button>`
+              onclick="toggleBulkRating(${r})">${r}</button>`
           ).join('')}
         </div>
 
@@ -903,23 +898,41 @@ window.addIrrigation = function(houseId) {
 };
 
 window.deleteIrrigation = function(id, houseId) {
-  if (!confirm('この灌水記録を削除しますか？')) return;
+  if (!window.confirm('この灌水記録を削除しますか？')) return;
   STORE.deleteIrrigationLog(id);
   document.getElementById('irr-log-list').innerHTML = renderIrrigationList(houseId);
+};
+
+// ---- Tree cell tap / long-press / context menu ----
+window.treeCellTap = function(treeId) {
+  if (_longPressFired) { _longPressFired = false; return; }
+  if (_bulkMode) toggleBulkTree(treeId);
+  else ROUTER.go('/tree/' + treeId);
+};
+
+window.startLongPress = function(treeId) {
+  if (_bulkMode) return;
+  _longPressFired = false;
+  _longPressTimer = setTimeout(() => {
+    _longPressFired = true;
+    showTreeCellMenu(treeId);
+  }, 600);
+};
+
+window.cancelLongPress = function() {
+  clearTimeout(_longPressTimer);
+  _longPressTimer = null;
 };
 
 // ---- Bulk input functions ----
 window.toggleBulkMode = function(houseId) {
   if (_bulkMode && _bulkHouseId === houseId) {
-    _bulkMode = false;
-    _bulkHouseId = null;
+    resetBulkState();
   } else {
+    resetBulkState();
     _bulkMode = true;
     _bulkHouseId = houseId;
   }
-  _bulkSelected.clear();
-  _bulkDiseaseRating = null;
-  _bulkSoilRating = null;
   renderHouseDetail(houseId);
 };
 
@@ -929,29 +942,24 @@ window.toggleBulkTree = function(treeId) {
   } else {
     _bulkSelected.add(treeId);
   }
-  // Update cell visually without full re-render
-  document.querySelectorAll('.tree-cell').forEach(cell => {
-    const m = (cell.getAttribute('onclick') || '').match(/toggleBulkTree\((\d+)\)/);
-    if (m && +m[1] === treeId) {
-      const tree = STORE.getTree(treeId);
-      const sel = _bulkSelected.has(treeId);
-      cell.classList.toggle('selected', sel);
-      cell.innerHTML = sel ? '<i class="bi bi-check-lg"></i>' : (tree ? `${tree.row}-${tree.col}` : '');
-    }
-  });
+  const sel = _bulkSelected.has(treeId);
+  const app = document.getElementById('app');
+  const cell = app.querySelector(`.tree-cell[data-tree-id="${treeId}"]`);
+  if (cell) {
+    const tree = STORE.getTree(treeId);
+    cell.classList.toggle('selected', sel);
+    if (!sel && tree) cell.style.background = tree.cellColor || '';
+    cell.innerHTML = sel ? '<i class="bi bi-check-lg"></i>' : (tree ? treeDisplayName(tree) : '');
+  }
   const badge = document.getElementById('bulk-count');
   if (badge) badge.textContent = `${_bulkSelected.size}本選択`;
 };
 
 window.selectAllBulkTrees = function(houseId) {
   STORE.getTreesForHouse(houseId).forEach(t => _bulkSelected.add(t.id));
-  document.querySelectorAll('.tree-cell').forEach(cell => {
-    const m = (cell.getAttribute('onclick') || '').match(/toggleBulkTree\((\d+)\)/);
-    if (m) {
-      const tree = STORE.getTree(+m[1]);
-      cell.classList.add('selected');
-      cell.innerHTML = '<i class="bi bi-check-lg"></i>';
-    }
+  document.getElementById('app').querySelectorAll('.tree-cell[data-tree-id]').forEach(cell => {
+    cell.classList.add('selected');
+    cell.innerHTML = '<i class="bi bi-check-lg"></i>';
   });
   const badge = document.getElementById('bulk-count');
   if (badge) badge.textContent = `${_bulkSelected.size}本選択`;
@@ -959,28 +967,23 @@ window.selectAllBulkTrees = function(houseId) {
 
 window.clearBulkTrees = function(houseId) {
   _bulkSelected.clear();
-  document.querySelectorAll('.tree-cell').forEach(cell => {
-    const m = (cell.getAttribute('onclick') || '').match(/toggleBulkTree\((\d+)\)/);
-    if (m) {
-      const tree = STORE.getTree(+m[1]);
-      cell.classList.remove('selected');
-      if (tree) cell.innerHTML = `${tree.row}-${tree.col}`;
+  document.getElementById('app').querySelectorAll('.tree-cell[data-tree-id]').forEach(cell => {
+    const treeId = +cell.dataset.treeId;
+    const tree = STORE.getTree(treeId);
+    cell.classList.remove('selected');
+    if (tree) {
+      cell.style.background = tree.cellColor || '';
+      cell.innerHTML = treeDisplayName(tree);
     }
   });
   const badge = document.getElementById('bulk-count');
   if (badge) badge.textContent = '0本選択';
 };
 
-window.toggleBulkRating = function(type, val) {
-  if (type === 'disease') {
-    _bulkDiseaseRating = _bulkDiseaseRating === val ? null : val;
-    document.querySelectorAll('#bulk-disease-btns .rating-btn')
-      .forEach((b, i) => b.classList.toggle('active', i + 1 === _bulkDiseaseRating));
-  } else {
-    _bulkSoilRating = _bulkSoilRating === val ? null : val;
-    document.querySelectorAll('#bulk-soil-btns .rating-btn')
-      .forEach((b, i) => b.classList.toggle('active', i + 1 === _bulkSoilRating));
-  }
+window.toggleBulkRating = function(val) {
+  _bulkDiseaseRating = _bulkDiseaseRating === val ? null : val;
+  document.querySelectorAll('#bulk-disease-btns .rating-btn')
+    .forEach((b, i) => b.classList.toggle('active', i + 1 === _bulkDiseaseRating));
 };
 
 window.bulkClearFlowering = function(houseId) {
@@ -994,14 +997,13 @@ window.applyBulkInput = function(houseId) {
   if (_bulkSelected.size === 0) { showToast('木を選択してください', 'warning'); return; }
 
   const diseaseVal = _bulkDiseaseRating;
-  const soilVal = _bulkSoilRating;
   const floweringVal = document.getElementById('bulk-flowering-date')?.value || null;
   const fruitStr = document.getElementById('bulk-fruit')?.value;
   const fruitVal = (fruitStr !== '' && fruitStr != null) ? parseInt(fruitStr) : null;
   const notesEn = document.getElementById('bulk-notes-en')?.checked;
   const notesVal = notesEn ? (document.getElementById('bulk-notes')?.value ?? '') : null;
 
-  if (diseaseVal === null && soilVal === null && !floweringVal &&
+  if (diseaseVal === null && !floweringVal &&
       (fruitVal === null || isNaN(fruitVal)) && notesVal === null) {
     showToast('変更する項目を設定してください', 'warning');
     return;
@@ -1009,7 +1011,6 @@ window.applyBulkInput = function(houseId) {
 
   const fields = {};
   if (diseaseVal !== null) fields.diseaseRating = diseaseVal;
-  if (soilVal !== null) fields.soilRating = soilVal;
   if (floweringVal) fields.floweringDate = floweringVal;
   if (fruitVal !== null && !isNaN(fruitVal) && fruitVal >= 0) fields.fruitCount = fruitVal;
   if (notesVal !== null) fields.notes = notesVal;
@@ -1017,15 +1018,18 @@ window.applyBulkInput = function(houseId) {
   const count = _bulkSelected.size;
   _bulkSelected.forEach(tId => STORE.updateTree(tId, fields));
 
-  // Reset rating selections for next batch
   _bulkDiseaseRating = null;
-  _bulkSoilRating = null;
-
   showToast(`${count}本に適用しました`);
   renderHouseDetail(houseId);
 };
 
 window.houseTimerStart = function(houseId) {
+  const active = TIME.getActiveHouseSession();
+  if (active && active.houseId !== houseId) {
+    const h = STORE.getHouse(active.houseId);
+    showToast(`「${h ? h.name : 'ハウス'+active.houseId}」の作業が実行中です。先に終了してください。`, 'warning');
+    return;
+  }
   const wt = document.getElementById('wt-select')?.value || '作業';
   TIME.startHouseSession(houseId, wt);
   renderHouseDetail(houseId);
@@ -1054,7 +1058,6 @@ window.showCustomWorkType = function() {
 function renderWorkLogNew(houseId) {
   const house = STORE.getHouse(houseId);
   if (!house) { ROUTER.go('/'); return; }
-  const trees = STORE.getTreesForHouse(houseId);
 
   const app = document.getElementById('app');
   app.innerHTML = `
@@ -1132,7 +1135,7 @@ function renderWorkLogDetail(houseId, wlogId) {
       <label class="checklist-item">
         <input type="checkbox" ${checked ? 'checked' : ''}
           onchange="toggleWorkTree(${wlogId}, ${t.id}, this.checked)">
-        <span class="flex-grow-1">${t.row}行 ${t.col}列</span>
+        <span class="flex-grow-1">${treeDisplayName(t)}</span>
         <span style="font-size:0.78rem;color:var(--text-muted)">${t.notes ? '📝' : ''}</span>
         <button class="btn btn-sm btn-outline-secondary ms-1 py-0 px-1" style="min-height:28px"
           onclick="event.preventDefault();ROUTER.go('/tree/${t.id}')">
@@ -1215,7 +1218,7 @@ window.checkAllTrees = function(wlogId, houseId, checked) {
 };
 
 window.deleteWorkLogConfirm = function(houseId, wlogId) {
-  if (!confirm('この作業記録を削除しますか？')) return;
+  if (!window.confirm('この作業記録を削除しますか？')) return;
   STORE.deleteWorkLog(wlogId);
   showToast('削除しました', 'warning');
   ROUTER.go(`/house/${houseId}`);
@@ -1234,32 +1237,25 @@ function renderTreeDetail(treeId) {
         onclick="ROUTER.go('/house/${tree.houseId}')">
         <i class="bi bi-arrow-left"></i>
       </button>
-      <h5 class="mb-0">${house ? house.name : ''} — ${tree.row}行${tree.col}列</h5>
+      <h5 class="mb-0 flex-grow-1">${house ? house.name : ''} — <span id="tree-name-display" onclick="editTreeName(${treeId})" style="cursor:pointer">${treeDisplayName(tree)}<i class="bi bi-pencil-fill ms-1" style="font-size:0.65em;color:var(--mango-mid)"></i></span></h5>
     </div>
 
     <!-- Disease rating -->
     <div class="card mb-3">
       <div class="card-body">
         <div class="section-title">病害評価（1=最悪 / 5=健康）</div>
-        <div class="rating-btn-group" id="disease-btns">
+        <div class="rating-btn-group mb-3" id="disease-btns">
           ${[1,2,3,4,5].map(r =>
             `<button class="rating-btn r${r} ${tree.diseaseRating === r ? 'active' : ''}"
-              onclick="setRating(${treeId}, 'disease', ${r})">${r}</button>`
+              onclick="setRating(${treeId}, ${r})">${r}</button>`
           ).join('')}
         </div>
-      </div>
-    </div>
-
-    <!-- Soil rating -->
-    <div class="card mb-3">
-      <div class="card-body">
-        <div class="section-title">土壌評価（1=最悪 / 5=良好）</div>
-        <div class="rating-btn-group" id="soil-btns">
-          ${[1,2,3,4,5].map(r =>
-            `<button class="rating-btn r${r} ${tree.soilRating === r ? 'active' : ''}"
-              onclick="setRating(${treeId}, 'soil', ${r})">${r}</button>`
-          ).join('')}
-        </div>
+        <div class="section-title">病害被害メモ</div>
+        <textarea class="form-control" id="disease-notes" rows="3"
+          onchange="saveDiseaseNotes(${treeId})">${tree.diseaseNotes || ''}</textarea>
+        <button class="btn btn-outline-primary btn-sm mt-2" onclick="saveDiseaseNotes(${treeId})">
+          <i class="bi bi-floppy me-1"></i>保存
+        </button>
       </div>
     </div>
 
@@ -1332,12 +1328,84 @@ function renderTreeDetail(treeId) {
   loadPhotos(treeId);
 }
 
-window.setRating = function(treeId, type, val) {
-  const field = type === 'disease' ? 'diseaseRating' : 'soilRating';
-  STORE.updateTree(treeId, { [field]: val });
-  // Update UI
-  const btns = document.querySelectorAll(`#${type}-btns .rating-btn`);
-  btns.forEach((b, i) => b.classList.toggle('active', i + 1 === val));
+window.setRating = function(treeId, val) {
+  STORE.updateTree(treeId, { diseaseRating: val });
+  document.querySelectorAll('#disease-btns .rating-btn')
+    .forEach((b, i) => b.classList.toggle('active', i + 1 === val));
+};
+
+window.saveDiseaseNotes = function(treeId) {
+  saveTreeField(treeId, 'disease-notes', 'diseaseNotes', '病害メモを保存しました');
+};
+
+window.editTreeName = function(treeId) {
+  const tree = STORE.getTree(treeId);
+  if (!tree) return;
+  const name = window.prompt('木の名前を変更してください\n（空欄にすると「行-列」表示に戻ります）:', tree.treeName || '');
+  if (name === null) return;
+  const trimmed = name.trim();
+  STORE.updateTree(treeId, { treeName: trimmed });
+  // 詳細ページのヘッダーを更新
+  const display = document.getElementById('tree-name-display');
+  if (display) {
+    display.innerHTML = `${treeDisplayName({ ...tree, treeName: trimmed })}<i class="bi bi-pencil-fill ms-1" style="font-size:0.65em;color:var(--mango-mid)"></i>`;
+  }
+  // グリッドセルを更新
+  const cell = document.getElementById('app').querySelector(`.tree-cell[data-tree-id="${treeId}"]`);
+  if (cell) cell.innerHTML = treeDisplayName({ ...tree, treeName: trimmed });
+  showToast(trimmed ? `名前を「${trimmed}」に変更しました` : '名前をリセットしました');
+};
+
+const CELL_COLORS = [
+  { label: '緑（標準）', value: '' },
+  { label: '赤', value: '#e05252' },
+  { label: 'オレンジ', value: '#f08020' },
+  { label: '黄', value: '#d4a017' },
+  { label: '青', value: '#4a90d9' },
+  { label: '紫', value: '#8b5cf6' },
+  { label: '灰', value: '#9ca3af' },
+  { label: '茶', value: '#92694a' },
+];
+
+window.showTreeCellMenu = function(treeId) {
+  if (_bulkMode) return;
+  const tree = STORE.getTree(treeId);
+  if (!tree) return;
+  const swatches = CELL_COLORS.map(c => {
+    const bg = c.value || 'var(--mango-green)';
+    const isActive = (tree.cellColor ?? '') === c.value;
+    return `<button
+      style="width:40px;height:40px;border-radius:50%;background:${bg};border:3px solid ${isActive ? '#333' : 'transparent'};cursor:pointer;flex-shrink:0"
+      onclick="setTreeColor(${treeId}, '${c.value}')" title="${c.label}"></button>`;
+  }).join('');
+  showModal(`
+    <div class="modal-header">
+      <h5 class="modal-title">${treeDisplayName(tree)}<small class="text-muted ms-2 fs-6">${tree.row}行${tree.col}列</small></h5>
+      <button class="btn-close" onclick="hideModal()"></button>
+    </div>
+    <div class="modal-body">
+      <div class="d-grid gap-2 mb-3">
+        <button class="btn btn-outline-primary" onclick="hideModal(); ROUTER.go('/tree/${treeId}')">
+          <i class="bi bi-info-circle me-1"></i>木の詳細を見る
+        </button>
+        <button class="btn btn-outline-secondary" onclick="hideModal(); editTreeName(${treeId})">
+          <i class="bi bi-pencil me-1"></i>名前を変更
+        </button>
+      </div>
+      <div class="section-title">グリッドの色</div>
+      <div class="d-flex flex-wrap gap-2">${swatches}</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="hideModal()">閉じる</button>
+    </div>`);
+};
+
+window.setTreeColor = function(treeId, color) {
+  STORE.updateTree(treeId, { cellColor: color });
+  const cell = document.getElementById('app').querySelector(`.tree-cell[data-tree-id="${treeId}"]`);
+  if (cell) cell.style.background = color || '';
+  hideModal();
+  showToast('色を変更しました');
 };
 
 window.setFlowering = function(treeId, val) {
@@ -1395,9 +1463,7 @@ window.setFruitDirect = function(treeId) {
 };
 
 window.saveNotes = function(treeId) {
-  const notes = document.getElementById('tree-notes').value;
-  STORE.updateTree(treeId, { notes });
-  showToast('メモを保存しました');
+  saveTreeField(treeId, 'tree-notes', 'notes', 'メモを保存しました');
 };
 
 async function loadPhotos(treeId) {
@@ -1421,19 +1487,27 @@ async function loadPhotos(treeId) {
 
 window.addPhotos = async function(treeId, input) {
   const files = Array.from(input.files);
-  for (const file of files) {
-    const dataUrl = await PHOTO_DB.resizeImage(file);
-    await PHOTO_DB.addPhoto(treeId, dataUrl);
+  try {
+    for (const file of files) {
+      const dataUrl = await PHOTO_DB.resizeImage(file);
+      await PHOTO_DB.addPhoto(treeId, dataUrl);
+    }
+    await loadPhotos(treeId);
+    showToast(`${files.length}枚の写真を追加しました`);
+  } catch (e) {
+    showToast('写真の保存に失敗しました', 'danger');
   }
-  await loadPhotos(treeId);
-  showToast(`${files.length}枚の写真を追加しました`);
   input.value = '';
 };
 
 window.deletePhotoById = async function(photoId, treeId) {
-  if (!confirm('この写真を削除しますか？')) return;
-  await PHOTO_DB.deletePhoto(photoId);
-  await loadPhotos(treeId);
+  if (!window.confirm('この写真を削除しますか？')) return;
+  try {
+    await PHOTO_DB.deletePhoto(photoId);
+    await loadPhotos(treeId);
+  } catch (e) {
+    showToast('写真の削除に失敗しました', 'danger');
+  }
 };
 
 window.viewPhoto = function(dataUrl) {
@@ -1562,7 +1636,7 @@ window.dayTimerStop = function() {
 };
 
 window.deleteMonthSessions = function(ym) {
-  if (!confirm(`${ym.replace('-','年')}月の詳細記録を削除しますか？\n※ 累積トータルは保持されます`)) return;
+  if (!window.confirm(`${ym.replace('-','年')}月の詳細記録を削除しますか？\n※ 累積トータルは保持されます`)) return;
   TIME.deleteSessionsForMonth(ym);
   showToast('詳細記録を削除しました', 'warning');
   renderTime();
@@ -1634,7 +1708,8 @@ function renderSummary() {
         </div>
         <div class="bar-chart-val">${fmtMinutes(tot)}</div>
         <button class="btn btn-sm btn-outline-danger ms-1 py-0" style="min-height:28px"
-          onclick="resetHouseTotalsConfirm(${h.id}, '${h.name}')">
+          data-house-id="${h.id}" data-house-name="${h.name.replace(/"/g, '&quot;')}"
+          onclick="resetHouseTotalsConfirm(+this.dataset.houseId, this.dataset.houseName)">
           <i class="bi bi-arrow-counterclockwise"></i>
         </button>
       </div>`;
@@ -1660,7 +1735,6 @@ function renderSummary() {
   const totalFruit = trees.reduce((s, t) => s + (t.fruitCount || 0), 0);
   const flowering = trees.filter(t => t.floweringDate).length;
   const avgD = avgRating(trees, 'diseaseRating');
-  const avgS = avgRating(trees, 'soilRating');
 
   const app = document.getElementById('app');
   app.innerHTML = `
@@ -1674,7 +1748,6 @@ function renderSummary() {
           <span class="stat-chip">${houses.length}棟</span>
           <span class="stat-chip">${totalTrees}本</span>
           <span class="stat-chip"><i class="bi bi-bug-fill me-1"></i>病害平均 ${avgD}</span>
-          <span class="stat-chip"><i class="bi bi-moisture me-1"></i>土壌平均 ${avgS}</span>
           <span class="stat-chip"><i class="bi bi-flower1 me-1"></i>開花 ${flowering}本</span>
           <span class="stat-chip"><i class="bi bi-circle-fill me-1"></i>実 ${totalFruit}個</span>
         </div>
@@ -1709,7 +1782,7 @@ function renderSummary() {
 }
 
 window.resetHouseTotalsConfirm = function(houseId, name) {
-  if (!confirm(`「${name}」の累積時間をリセットしますか？\nこの操作は取り消せません。`)) return;
+  if (!window.confirm(`「${name}」の累積時間をリセットしますか？\nこの操作は取り消せません。`)) return;
   TIME.resetHouseTotals(houseId);
   showToast('リセットしました', 'warning');
   renderSummary();
@@ -1734,12 +1807,18 @@ window.exportAnnual = function() {
 
   if (!rows.length) { showToast('データがありません', 'warning'); return; }
 
-  const year = new Date().getFullYear();
+  const sessions = TIME.getHouseSessions();
+  const dates = sessions.map(s => s.date).sort();
+  const label = dates.length
+    ? (dates[0].slice(0, 7) === dates[dates.length - 1].slice(0, 7)
+        ? dates[0].slice(0, 7)
+        : `${dates[0].slice(0, 7)}_${dates[dates.length - 1].slice(0, 7)}`)
+    : String(new Date().getFullYear());
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.json_to_sheet(rows);
   XLSX.utils.book_append_sheet(wb, ws, '年間集計');
-  XLSX.writeFile(wb, `年間集計_${year}.xlsx`);
-  showToast(`年間集計_${year}.xlsx をダウンロードしました`);
+  XLSX.writeFile(wb, `年間集計_${label}.xlsx`);
+  showToast(`年間集計_${label}.xlsx をダウンロードしました`);
 };
 
 // ============================================================
