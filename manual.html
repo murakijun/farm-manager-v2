@@ -7,8 +7,115 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="style.css">
+  <style>
+    .section-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--mango-mid);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.85rem;
+      flex-shrink: 0;
+    }
+    .feature-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .feature-row:last-child { border-bottom: none; }
+    .feature-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--mango-light);
+      color: var(--mango-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 1rem;
+    }
+    .op-label {
+      display: inline-block;
+      background: var(--mango-light);
+      color: var(--mango-dark);
+      border-radius: 6px;
+      padding: 1px 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .color-swatch {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      vertical-align: middle;
+      border: 2px solid rgba(0,0,0,0.15);
+    }
+    .toc-link {
+      display: block;
+      padding: 6px 0;
+      color: var(--mango-dark);
+      text-decoration: none;
+      border-bottom: 1px solid var(--border);
+      font-weight: 500;
+    }
+    .toc-link:last-child { border-bottom: none; }
+    .toc-link:hover { color: var(--mango-mid); }
+    .step-number {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--mango-mid);
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .step-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+    .note-box {
+      background: #fff8e8;
+      border-left: 4px solid var(--mango-mid);
+      border-radius: 0 8px 8px 0;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+    }
+    .warn-box {
+      background: #fff3cd;
+      border-left: 4px solid #ffc107;
+      border-radius: 0 8px 8px 0;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+    }
+    .color-palette {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .palette-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+    }
+  </style>
 </head>
 <body>
+
 <nav class="navbar sticky-top">
   <div class="container-fluid px-3">
     <a class="navbar-brand" href="index.html">
@@ -17,122 +124,421 @@
   </div>
 </nav>
 
-<div class="container py-4" style="max-width:600px">
-  <h2 class="mb-1"><i class="bi bi-book me-2"></i>使い方ガイド</h2>
+<div class="container py-4" style="max-width:640px">
+
+  <h2 class="mb-1"><i class="bi bi-book me-2 text-muted"></i>使い方ガイド</h2>
   <p class="text-muted mb-4">マンゴー農園管理 v2</p>
 
-  <!-- 基本概念 -->
-  <div class="card mb-3">
-    <div class="card-header">基本概念</div>
-    <div class="card-body">
-      <p>データはすべて <strong>端末のブラウザ</strong> に保存されます。
-      クラウド同期は行いません。バックアップはエクスポート機能を使ってください。</p>
-      <ul class="mb-0">
-        <li><strong>ハウス</strong>：マンゴーを育てる温室単位</li>
-        <li><strong>木</strong>：ハウス内の各マンゴーの木（行・列で管理）</li>
-        <li><strong>作業記録</strong>：ハウス単位の作業（剪定・農薬散布など）</li>
-        <li><strong>時間管理</strong>：打刻による労働時間の記録</li>
-      </ul>
+  <!-- 目次 -->
+  <div class="card mb-4">
+    <div class="card-header">目次</div>
+    <div class="card-body py-2">
+      <a href="#concept" class="toc-link"><i class="bi bi-info-circle me-2"></i>1. 基本概念</a>
+      <a href="#house" class="toc-link"><i class="bi bi-house-fill me-2"></i>2. ハウス管理</a>
+      <a href="#grid" class="toc-link"><i class="bi bi-grid-3x3-gap-fill me-2"></i>3. 木グリッド</a>
+      <a href="#tree" class="toc-link"><i class="bi bi-tree-fill me-2"></i>4. 木の詳細</a>
+      <a href="#bulk" class="toc-link"><i class="bi bi-check2-all me-2"></i>5. 一括入力モード</a>
+      <a href="#worklog" class="toc-link"><i class="bi bi-clipboard-check me-2"></i>6. 作業記録</a>
+      <a href="#irrigation" class="toc-link"><i class="bi bi-droplet-fill me-2"></i>7. 灌水記録</a>
+      <a href="#time" class="toc-link"><i class="bi bi-clock-fill me-2"></i>8. 時間管理</a>
+      <a href="#summary" class="toc-link"><i class="bi bi-bar-chart-fill me-2"></i>9. 集計・エクスポート</a>
+      <a href="#data" class="toc-link"><i class="bi bi-database me-2"></i>10. データの保存とバックアップ</a>
     </div>
   </div>
 
-  <!-- ハウス管理 -->
-  <div class="card mb-3">
-    <div class="card-header"><i class="bi bi-house-fill me-1"></i>ハウス管理</div>
-    <div class="card-body">
-      <ol class="mb-0">
-        <li>ホーム画面右下の <strong>＋</strong> ボタンからハウスを追加</li>
-        <li>ハウス名・行数・列数を入力（行・列数は後から変更不可）</li>
-        <li>追加後、ハウス詳細画面で木グリッドが表示される</li>
-        <li>各セルをタップして木の詳細を入力</li>
-      </ol>
+  <!-- 1. 基本概念 -->
+  <div class="card mb-3" id="concept">
+    <div class="card-header d-flex align-items-center gap-2">
+      <span class="section-badge">1</span>基本概念
     </div>
-  </div>
-
-  <!-- 木の評価 -->
-  <div class="card mb-3">
-    <div class="card-header"><i class="bi bi-tree-fill me-1"></i>木の評価</div>
     <div class="card-body">
-      <p class="mb-2"><strong>木グリッドの色分け（病害評価）</strong></p>
-      <div class="d-flex gap-2 flex-wrap mb-3">
-        <span class="badge" style="background:var(--rating-5)">5 = 健康（緑）</span>
-        <span class="badge" style="background:var(--rating-4)">4 = 良好（黄緑）</span>
-        <span class="badge" style="background:var(--rating-3);color:#333">3 = 普通（黄）</span>
-        <span class="badge" style="background:var(--rating-2)">2 = 要注意（橙）</span>
-        <span class="badge" style="background:var(--rating-1)">1 = 危険（赤）</span>
+      <p class="mb-3">このアプリはマンゴー農園の木・作業・時間をスマートフォンで一元管理するツールです。</p>
+
+      <div class="section-title">データ構造</div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-house-fill"></i></div>
+        <div><strong>農園</strong>　複数のハウスをまとめた単位</div>
       </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-grid-3x3-gap"></i></div>
+        <div><strong>ハウス</strong>　温室1棟。行数×列数で木を管理</div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-tree-fill"></i></div>
+        <div><strong>木</strong>　「行-列」または任意の名前で識別される個体</div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-clipboard-check"></i></div>
+        <div><strong>作業記録</strong>　ハウス単位の剪定・農薬散布などの記録</div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-clock"></i></div>
+        <div><strong>時間記録</strong>　1日の全体打刻とハウス別タイマーによる労働時間</div>
+      </div>
+
+      <div class="note-box mt-3">
+        <i class="bi bi-info-circle me-1"></i>
+        データはすべて<strong>端末のブラウザ内</strong>に保存されます。クラウド同期は行いません。
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. ハウス管理 -->
+  <div class="card mb-3" id="house">
+    <div class="card-header d-flex align-items-center gap-2">
+      <span class="section-badge">2</span><i class="bi bi-house-fill me-1"></i>ハウス管理
+    </div>
+    <div class="card-body">
+
+      <div class="section-title">ハウスを追加する</div>
+      <div class="step-row"><span class="step-number">1</span><div>ホーム画面右下の <strong class="op-label">＋</strong> ボタンをタップ</div></div>
+      <div class="step-row"><span class="step-number">2</span><div>ハウス名・行数・列数を入力して「ハウスを追加」をタップ</div></div>
+      <div class="step-row"><span class="step-number">3</span><div>行数×列数の木グリッドが自動生成される</div></div>
+      <div class="warn-box mb-3">
+        <i class="bi bi-exclamation-triangle me-1"></i>
+        行数・列数は作成後に変更できません。
+      </div>
+
+      <div class="section-title">ハウスを編集・削除する</div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-pencil"></i></div>
+        <div>ハウス詳細画面右上の <strong class="op-label"><i class="bi bi-pencil"></i></strong> ボタンからハウス名を変更できる</div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-trash3"></i></div>
+        <div>編集画面の「ハウスを削除」ボタンで削除。作業記録・灌水記録・写真もすべて削除される</div>
+      </div>
+
+      <div class="section-title mt-3">ホーム画面のサマリー</div>
+      <p class="mb-0">各ハウスのカードに以下の情報が表示されます。</p>
       <ul class="mb-0">
-        <li>木の詳細画面でボタン1タップで評価を変更</li>
-        <li>開花日・実の数・メモ・写真も記録可能</li>
-        <li>写真は自動的に900px以下にリサイズ</li>
+        <li>本数・病害平均・開花本数・総実数</li>
+        <li>累積作業時間</li>
       </ul>
     </div>
   </div>
 
-  <!-- 作業記録 -->
-  <div class="card mb-3">
-    <div class="card-header"><i class="bi bi-clipboard-check me-1"></i>作業記録</div>
+  <!-- 3. 木グリッド -->
+  <div class="card mb-3" id="grid">
+    <div class="card-header d-flex align-items-center gap-2">
+      <span class="section-badge">3</span><i class="bi bi-grid-3x3-gap-fill me-1"></i>木グリッド
+    </div>
     <div class="card-body">
-      <ol class="mb-0">
-        <li>ハウス詳細の「作業記録」セクション右の <strong>＋</strong> から新規追加</li>
-        <li>作業種類・日付・メモを入力して追加</li>
-        <li>作業記録詳細で木ごとにチェックを付ける</li>
-        <li>進捗バーがリアルタイムで更新される</li>
-      </ol>
+
+      <div class="section-title">グリッドの見方</div>
+      <p>ハウス内の木を行×列のグリッドで表示します。セルには木の名前（未設定の場合は「行-列」番号）が表示されます。</p>
+
+      <div class="section-title">タップ操作</div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-hand-index"></i></div>
+        <div><strong>タップ</strong>　木の詳細画面へ移動</div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-mouse2"></i></div>
+        <div><strong>右クリック（PC）</strong>　編集メニューを表示</div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-hand-index-fill"></i></div>
+        <div><strong>長押し約0.6秒（スマホ）</strong>　編集メニューを表示</div>
+      </div>
+
+      <div class="section-title mt-3">編集メニューの内容</div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-info-circle"></i></div>
+        <div><strong>木の詳細を見る</strong>　詳細画面へ移動</div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-pencil"></i></div>
+        <div><strong>名前を変更</strong>　任意の名前を入力できる。空欄にすると「行-列」表示に戻る</div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-palette"></i></div>
+        <div>
+          <strong>グリッドの色</strong>　8色から自由に選択できる（病害評価とは独立）
+          <div class="color-palette mt-2">
+            <div class="palette-item"><span class="color-swatch" style="background:#6aaa30"></span>緑（標準）</div>
+            <div class="palette-item"><span class="color-swatch" style="background:#e05252"></span>赤</div>
+            <div class="palette-item"><span class="color-swatch" style="background:#f08020"></span>オレンジ</div>
+            <div class="palette-item"><span class="color-swatch" style="background:#d4a017"></span>黄</div>
+            <div class="palette-item"><span class="color-swatch" style="background:#4a90d9"></span>青</div>
+            <div class="palette-item"><span class="color-swatch" style="background:#8b5cf6"></span>紫</div>
+            <div class="palette-item"><span class="color-swatch" style="background:#9ca3af"></span>灰</div>
+            <div class="palette-item"><span class="color-swatch" style="background:#92694a"></span>茶</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="note-box mt-3">
+        <i class="bi bi-info-circle me-1"></i>
+        一括入力モード中は右クリック・長押しメニューは表示されません。
+      </div>
     </div>
   </div>
 
-  <!-- 時間管理 -->
-  <div class="card mb-3">
-    <div class="card-header"><i class="bi bi-clock-fill me-1"></i>時間管理</div>
+  <!-- 4. 木の詳細 -->
+  <div class="card mb-3" id="tree">
+    <div class="card-header d-flex align-items-center gap-2">
+      <span class="section-badge">4</span><i class="bi bi-tree-fill me-1"></i>木の詳細
+    </div>
     <div class="card-body">
-      <p><strong>2種類の打刻</strong></p>
-      <ul>
-        <li><strong>全体打刻</strong>：農場到着〜退場の時間（時間管理画面から）</li>
-        <li><strong>ハウス別打刻</strong>：各ハウスの作業時間（ハウス詳細画面から）</li>
+
+      <div class="section-title">名前の変更</div>
+      <p>ヘッダーの木の名前（<i class="bi bi-pencil-fill" style="font-size:0.8em;color:var(--mango-mid)"></i> アイコン付き）をタップするとプロンプトが開き、名前を変更できます。</p>
+
+      <div class="section-title">病害評価</div>
+      <p>1〜5のボタンをタップして評価を記録します。</p>
+      <div class="d-flex gap-2 flex-wrap mb-2">
+        <span class="badge" style="background:var(--rating-1)">1 = 危険</span>
+        <span class="badge" style="background:var(--rating-2)">2 = 要注意</span>
+        <span class="badge" style="background:var(--rating-3);color:#333">3 = 普通</span>
+        <span class="badge" style="background:var(--rating-4)">4 = 良好</span>
+        <span class="badge" style="background:var(--rating-5)">5 = 健康</span>
+      </div>
+      <div class="note-box mb-3">
+        <i class="bi bi-info-circle me-1"></i>
+        病害評価はグリッドの表示色と連動しません。色は独立して変更できます。
+      </div>
+
+      <div class="section-title">病害被害メモ</div>
+      <p>病害の症状・状況など自由にメモを記入できます。入力後「保存」ボタンまたはテキストエリアから離れると保存されます。</p>
+
+      <div class="section-title">開花日</div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-flower1"></i></div>
+        <div>日付を選択して「登録」ボタンで記録。「クリア」で削除</div>
+      </div>
+
+      <div class="section-title">実の数</div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-plus-circle"></i></div>
+        <div><strong>＋ / −</strong> ボタンで1ずつ増減</div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-123"></i></div>
+        <div>数字をタップすると直接入力モードになり、テンキーで入力できる</div>
+      </div>
+
+      <div class="section-title">一般メモ</div>
+      <p>自由記述のメモ欄。「保存」ボタンで保存します。</p>
+
+      <div class="section-title">写真</div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-camera"></i></div>
+        <div>「写真を追加」ボタンでカメラ撮影またはアルバムから選択。複数枚同時選択可能</div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-search"></i></div>
+        <div>サムネイルをタップすると拡大表示</div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-trash3"></i></div>
+        <div>サムネイル右上の <strong class="op-label">×</strong> ボタンで削除</div>
+      </div>
+      <div class="note-box mt-2">
+        <i class="bi bi-info-circle me-1"></i>
+        写真は自動的に最大900pxにリサイズして保存されます。
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. 一括入力モード -->
+  <div class="card mb-3" id="bulk">
+    <div class="card-header d-flex align-items-center gap-2">
+      <span class="section-badge">5</span><i class="bi bi-check2-all me-1"></i>一括入力モード
+    </div>
+    <div class="card-body">
+      <p>複数の木に対して同じ情報をまとめて入力できるモードです。</p>
+
+      <div class="section-title">モードのON/OFF</div>
+      <p>ハウス詳細画面の <strong class="op-label"><i class="bi bi-check2-all"></i> 一括入力</strong> ボタンでON/OFFを切り替えます。</p>
+
+      <div class="section-title">木の選択</div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-hand-index"></i></div>
+        <div>個別の木をタップして選択/解除（選択するとチェックマークが表示）</div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-check-all"></i></div>
+        <div><strong>全選択</strong>　ハウス内の全ての木を一括選択</div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-x-lg"></i></div>
+        <div><strong>全解除</strong>　全ての選択を解除</div>
+      </div>
+
+      <div class="section-title mt-2">一括設定できる項目</div>
+      <ul class="mb-0">
+        <li><strong>病害評価</strong>（1〜5）</li>
+        <li><strong>開花日</strong>　日付を選択して一括登録</li>
+        <li><strong>開花日クリア</strong>　選択した木の開花日を一括削除</li>
+        <li><strong>実の数に加算</strong>　指定した数を現在の値に加算</li>
       </ul>
-      <p class="mb-0">ハウス別の累積トータルは <strong>削除してもリセットされません</strong>。
-      月次エクスポート後に詳細を削除してもトータルは保持されます。</p>
+
+      <div class="note-box mt-3">
+        <i class="bi bi-info-circle me-1"></i>
+        一括入力モード中はグリッドセルのタップが選択操作になります。右クリック・長押しメニューは使用できません。
+      </div>
     </div>
   </div>
 
-  <!-- エクスポート -->
-  <div class="card mb-3">
-    <div class="card-header"><i class="bi bi-file-earmark-excel me-1"></i>エクスポート</div>
+  <!-- 6. 作業記録 -->
+  <div class="card mb-3" id="worklog">
+    <div class="card-header d-flex align-items-center gap-2">
+      <span class="section-badge">6</span><i class="bi bi-clipboard-check me-1"></i>作業記録
+    </div>
     <div class="card-body">
+
+      <div class="section-title">作業記録を追加する</div>
+      <div class="step-row"><span class="step-number">1</span><div>ハウス詳細の「作業記録」セクション右の <strong class="op-label">＋</strong> をタップ</div></div>
+      <div class="step-row"><span class="step-number">2</span><div>作業種別を入力（過去の入力履歴から候補が表示される）</div></div>
+      <div class="step-row"><span class="step-number">3</span><div>日付・メモを入力して「追加」をタップ</div></div>
+
+      <div class="section-title">木ごとの完了管理</div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-check-square"></i></div>
+        <div>作業記録詳細画面で、完了した木にチェックを付ける</div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-bar-chart"></i></div>
+        <div>進捗バーで「完了本数 / 総本数」の達成率をリアルタイムに確認</div>
+      </div>
+
+      <div class="section-title">作業記録の削除</div>
+      <p class="mb-0">作業記録詳細画面下部の「削除」ボタンで削除できます。</p>
+    </div>
+  </div>
+
+  <!-- 7. 灌水記録 -->
+  <div class="card mb-3" id="irrigation">
+    <div class="card-header d-flex align-items-center gap-2">
+      <span class="section-badge">7</span><i class="bi bi-droplet-fill me-1"></i>灌水記録
+    </div>
+    <div class="card-body">
+      <p>ハウス単位で灌水時間を記録します。</p>
+
+      <div class="section-title">記録の追加</div>
+      <div class="step-row"><span class="step-number">1</span><div>ハウス詳細の「灌水」セクションで分数を入力</div></div>
+      <div class="step-row"><span class="step-number">2</span><div><strong class="op-label">追加</strong> ボタンをタップ</div></div>
+
+      <div class="section-title">記録の削除</div>
+      <p class="mb-0">各記録右の <i class="bi bi-trash3"></i> ボタンで削除できます。</p>
+    </div>
+  </div>
+
+  <!-- 8. 時間管理 -->
+  <div class="card mb-3" id="time">
+    <div class="card-header d-flex align-items-center gap-2">
+      <span class="section-badge">8</span><i class="bi bi-clock-fill me-1"></i>時間管理
+    </div>
+    <div class="card-body">
+
+      <div class="section-title">2種類の打刻</div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-calendar-check"></i></div>
+        <div>
+          <strong>全体打刻（作業日）</strong><br>
+          農場への到着〜退場の時間を記録。ナビゲーションの <i class="bi bi-clock-fill"></i> から操作
+        </div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-stopwatch"></i></div>
+        <div>
+          <strong>ハウス別タイマー</strong><br>
+          ハウス詳細画面から作業種別を選んで開始。停止すると累積時間に加算される
+        </div>
+      </div>
+      <div class="note-box mb-3">
+        <i class="bi bi-info-circle me-1"></i>
+        別のハウスのタイマーが実行中の場合は警告が表示されます。先に停止してから別のハウスを開始してください。
+      </div>
+
+      <div class="section-title">月別記録の確認</div>
+      <p>時間管理画面で月別のセッション一覧を確認できます。</p>
+
+      <div class="section-title">月別データの削除</div>
+      <p>「詳細を削除」ボタンで月のセッション記録を削除できます。<strong>ハウス別の累積トータルは保持されます。</strong></p>
+
+      <div class="section-title">累積時間のリセット</div>
+      <p class="mb-0">集計画面のハウス別グラフ右の <i class="bi bi-arrow-counterclockwise"></i> ボタンでリセットできます。この操作は取り消せません。</p>
+    </div>
+  </div>
+
+  <!-- 9. 集計・エクスポート -->
+  <div class="card mb-3" id="summary">
+    <div class="card-header d-flex align-items-center gap-2">
+      <span class="section-badge">9</span><i class="bi bi-bar-chart-fill me-1"></i>集計・エクスポート
+    </div>
+    <div class="card-body">
+
+      <div class="section-title">農園全体の統計</div>
+      <ul class="mb-3">
+        <li>総棟数・総本数</li>
+        <li>病害評価の平均</li>
+        <li>開花本数・総実数</li>
+      </ul>
+
+      <div class="section-title">グラフ</div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-bar-chart-steps"></i></div>
+        <div><strong>ハウス別累積作業時間</strong>　横棒グラフで視覚的に比較できる</div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon"><i class="bi bi-bar-chart"></i></div>
+        <div><strong>作業種別ごとの集計</strong>　全ハウスの種別合計時間を比較できる</div>
+      </div>
+
+      <div class="section-title mt-2">Excelエクスポート</div>
       <table class="table table-sm mb-0">
         <thead>
-          <tr><th>ボタン</th><th>内容</th></tr>
+          <tr><th>ボタン</th><th>内容</th><th>ファイル名</th></tr>
         </thead>
         <tbody>
           <tr>
             <td>時間管理 → 月エクスポート</td>
-            <td>作業時間_YYYY-MM.xlsx をダウンロード</td>
+            <td>選択した月の作業時間一覧</td>
+            <td>作業時間_YYYY-MM.xlsx</td>
           </tr>
           <tr>
             <td>集計 → 年間エクスポート</td>
-            <td>年間集計_YYYY.xlsx をダウンロード</td>
+            <td>ハウス別・種別の累積時間</td>
+            <td>年間集計_期間.xlsx</td>
           </tr>
         </tbody>
       </table>
     </div>
   </div>
 
-  <!-- データについて -->
-  <div class="card mb-3">
-    <div class="card-header"><i class="bi bi-database me-1"></i>データについて</div>
+  <!-- 10. データの保存とバックアップ -->
+  <div class="card mb-3" id="data">
+    <div class="card-header d-flex align-items-center gap-2">
+      <span class="section-badge">10</span><i class="bi bi-database me-1"></i>データの保存とバックアップ
+    </div>
     <div class="card-body">
-      <ul class="mb-0">
-        <li>作業記録・ハウス情報：<code>farm_v2</code>（localStorage）</li>
-        <li>時間記録：<code>farm_v2_time</code>（localStorage）</li>
-        <li>写真：<code>farmPhotosV2</code>（IndexedDB）</li>
-        <li>ブラウザのデータをクリアするとすべて消えます</li>
-        <li>定期的にエクスポートでバックアップを取ることを推奨します</li>
-      </ul>
+
+      <div class="section-title">保存場所</div>
+      <table class="table table-sm mb-3">
+        <thead>
+          <tr><th>データ</th><th>保存先</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>ハウス・木・作業記録・灌水記録</td><td>localStorage（farm_v2）</td></tr>
+          <tr><td>時間記録・タイマー</td><td>localStorage（farm_v2_time）</td></tr>
+          <tr><td>写真</td><td>IndexedDB（farmPhotosV2）</td></tr>
+        </tbody>
+      </table>
+
+      <div class="warn-box mb-3">
+        <i class="bi bi-exclamation-triangle me-1"></i>
+        ブラウザのデータ（キャッシュ・サイトデータ）をクリアすると<strong>すべてのデータが消えます</strong>。定期的にExcelエクスポートでバックアップを取ることを推奨します。
+      </div>
+
+      <div class="section-title">端末・ブラウザを変えるとき</div>
+      <p class="mb-0">データは端末のブラウザに保存されているため、別の端末・ブラウザからは参照できません。機種変更の際は事前にExcelエクスポートでデータを書き出してください。</p>
     </div>
   </div>
 
-  <p class="text-center text-muted small mt-4">マンゴー農園管理 v2</p>
+  <p class="text-center text-muted small mt-4 mb-5">マンゴー農園管理 v2</p>
+
 </div>
 </body>
 </html>
